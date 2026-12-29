@@ -2,11 +2,12 @@
   "name": "claude-usage-bar",
   "displayName": "Usage Bar for Claude Code",
   "description": "Always see how much of your Claude plan is used and when the limit resets, at the bottom of VS Code.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "nikma",
   "license": "MIT",
   "icon": "icon.png",
   "homepage": "https://nikma.xyz",
+  "sponsor": { "url": "https://nikma.xyz/donate/" },
   "repository": { "type": "git", "url": "https://github.com/lewandowski1/Claude-Code-Usage-Bar.git" },
   "categories": ["Other"],
   "keywords": ["claude", "claude code", "usage", "limit", "status bar"],
@@ -19,17 +20,46 @@
     "virtualWorkspaces": true
   },
   "contributes": {
-    "commands": [{ "command": "claudeUsage.check", "title": "Check Usage Now", "category": "Claude Usage" }],
+    "commands": [
+      { "command": "claudeUsage.check", "title": "Check Usage Now", "category": "Claude Usage" },
+      { "command": "claudeUsage.settings", "title": "Change What's Shown", "category": "Claude Usage" }
+    ],
     "configuration": {
       "title": "Usage Bar for Claude Code",
       "properties": {
+        "claudeUsage.label": {
+          "type": "string",
+          "enum": ["text", "logo", "none"],
+          "enumDescriptions": ["The word Claude", "Claude's logo (needs VS Code 1.109, older ones show the word)", "Nothing, only the numbers"],
+          "default": "text",
+          "order": 1,
+          "description": "What's in front of the numbers."
+        },
+        "claudeUsage.models": {
+          "type": "string",
+          "enum": ["bar", "hover"],
+          "enumDescriptions": ["In the bar, after the week's number: 23%/50%", "Only when you point at the bar"],
+          "default": "bar",
+          "order": 2,
+          "description": "Where to show the weekly limit of a single model, such as Fable. It only shows once you've used some of it."
+        },
+        "claudeUsage.resets": {
+          "type": "string",
+          "enum": ["full", "time", "off"],
+          "enumDescriptions": ["resets Sat 17:00", "Sat 17:00", "Only when you point at the bar"],
+          "default": "full",
+          "order": 3,
+          "description": "How the bar shows when the limit resets."
+        },
         "claudeUsage.side": {
+          "order": 4,
           "type": "string",
           "enum": ["right", "left"],
           "default": "right",
           "description": "Which side of the bar at the bottom the usage is on."
         },
         "claudeUsage.clock": {
+          "order": 5,
           "type": "string",
           "enum": ["24h", "12h"],
           "enumDescriptions": ["17:00", "5:00pm"],

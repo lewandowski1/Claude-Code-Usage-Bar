@@ -21,17 +21,34 @@ function span(ms) {
 // A limit whose time has come starts again at nothing.
 const current = (limit, now = Date.now()) => (limit.resets && limit.resets <= now ? { ...limit, percent: 0, resets: null } : limit);
 
+// Which limits the bar shows. A model with a weekly limit of its own, such as Fable, goes with the
+// week's number, and only once some of it is used.
+function shown(limits, { models }, now = Date.now()) {
+  const all = limits.map((limit) => current(limit, now));
+  const main = all.filter((limit) => limit.short);
+  if (!main.length) return { main: all, extra: [] };
+  return { main, extra: models ? all.filter((limit) => !limit.short && limit.percent > 0) : [] };
+}
+
+const LABELS = { text: 'Claude ', logo: '$(claude) ', none: '' };
+
 // The bar at the bottom: "Claude 21% · resets Sat 17:00", or with two limits
-// "Claude 5h 34% (16:20) · week 21% (Sat 17:00)". A limit that's used up says when it's over.
-function short(limits, now = Date.now()) {
-  const main = limits.map((limit) => current(limit, now)).filter((limit) => limit.short);
+// "Claude 5h 34% (16:20) · week 21% (Sat 17:00)". With Fable it's 21%/50%. A limit that's used up says
+// when it's over. `look` is what the settings say: { label, resets: 'full', 'time' or 'off', models }.
+function short(limits, look, now = Date.now()) {
+  const { main, extra } = shown(limits, look, now);
+  const label = LABELS[look.label];
   const full = main.filter((limit) => limit.percent >= 100).sort((a, b) => (b.resets ?? 0) - (a.resets ?? 0))[0];
-  if (full) return `Claude limit reached${full.resets ? ` · lifts ${when(full.resets, now)}` : ''}`;
-  if (main.length === 1) return `Claude ${Math.round(main[0].percent)}%${main[0].resets ? ` · resets ${when(main[0].resets, now)}` : ''}`;
-  return `Claude ${main.map((l) => `${l.short} ${Math.round(l.percent)}%${l.resets ? ` (${when(l.resets, now)})` : ''}`).join(' · ')}`;
+  if (full && look.resets !== 'off') return `${label}${label ? 'limit' : 'Limit'} reached${full.resets ? ` · lifts ${when(full.resets, now)}` : ''}`;
+  const used = (limit) => [limit, ...(limit.short === 'week' ? extra : [])].map(({ percent }) => `${Math.round(percent)}%`).join('/');
+  const time = (limit, before, after = '') => (limit.resets && look.resets !== 'off' ? ` ${before}${when(limit.resets, now)}${after}` : '');
+  if (main.length === 1) return `${label}${used(main[0])}${time(main[0], look.resets === 'full' ? '· resets ' : '· ')}`;
+  return label + main.map((limit) => `${limit.short} ${used(limit)}${time(limit, '(', ')')}`).join(' · ');
 }
 
 const meter = (percent) => '▰'.repeat(Math.round(Math.min(100, percent) / 5)).padEnd(20, '▱');
+
+const LINKS = '[♥ Support the creator](https://nikma.xyz/donate/) · [Visit creator website](https://nikma.xyz)';
 
 // What shows on hovering, as markdown.
 function long({ at, limits }, now = Date.now()) {
@@ -50,7 +67,7 @@ function long({ at, limits }, now = Date.now()) {
     return lines.join('  \n');
   });
   const age = now - at;
-  return [...parts, `Checked ${age < 90e3 ? 'just now' : `${span(age)} ago`}. Click to check again.`].join('\n\n');
+  return [...parts, `Checked ${age < 90e3 ? 'just now' : `${span(age)} ago`}. Click to check again. [Change what's shown](command:claudeUsage.settings)`, '---', LINKS].join('\n\n');
 }
 
-module.exports = { short, long, when, span, current, use12 };
+module.exports = { short, long, shown, LABELS, when, span, current, use12 };

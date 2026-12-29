@@ -3,7 +3,7 @@ const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 const { ask, read, worked, settingsFile } = require('./usage');
-const { short, long, current, use12 } = require('./words');
+const { short, long, shown, LABELS, use12 } = require('./words');
 
 const OLD = 5 * 60e3; // the numbers are looked up again after this long
 const SOON = 20e3; // the shortest time between two checks by clicking
@@ -11,9 +11,13 @@ const CLAUDE = 'anthropic.claude-code';
 
 let context;
 let item;
+let look; // what the settings say the bar shows
 let usage = null;
 let checking = false;
 let changed = 0; // when Claude Code's file last changed
+
+// VS Code has had an icon of Claude's logo since 1.109.
+const hasLogo = Number(vscode.version.split('.')[1]) >= 109 || Number(vscode.version.split('.')[0]) > 1;
 
 const claude = () => vscode.extensions.getExtension(CLAUDE);
 
@@ -26,15 +30,19 @@ const version = () => claude()?.packageJSON.version ?? 'installed';
 
 function draw() {
   if (!usage) {
-    item.text = checking ? '$(loading~spin) Claude' : 'Claude usage ?';
+    item.text = checking ? '$(loading~spin) Claude' : `${LABELS[look.label] || 'Claude '}usage ?`;
     item.tooltip = checking ? 'Looking up your usage…' : "Couldn't look up your usage. Is Claude Code installed and signed in with a Pro or Max plan? Click to try again.";
     item.backgroundColor = undefined;
     return;
   }
   const now = Date.now();
-  item.text = `${checking ? '$(loading~spin) ' : ''}${short(usage.limits, now)}`;
+  const text = short(usage.limits, look, now);
+  // While it checks, the logo makes room for the turning circle.
+  item.text = checking ? `$(loading~spin) ${text.replace(LABELS.logo, '')}` : text;
   item.tooltip = new vscode.MarkdownString(long(usage, now));
-  const most = Math.max(...usage.limits.filter((limit) => limit.short).map((limit) => current(limit, now).percent));
+  item.tooltip.isTrusted = { enabledCommands: ['claudeUsage.settings'] };
+  const { main, extra } = shown(usage.limits, look, now);
+  const most = Math.max(...[...main, ...extra].map((limit) => limit.percent));
   item.backgroundColor = most >= 90 ? new vscode.ThemeColor('statusBarItem.errorBackground') : most >= 75 ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
 }
 
@@ -96,6 +104,8 @@ function place() {
   const settings = vscode.workspace.getConfiguration('claudeUsage');
   const left = settings.get('side') === 'left';
   use12(settings.get('clock') === '12h');
+  look = { label: settings.get('label'), resets: settings.get('resets'), models: settings.get('models') === 'bar' };
+  if (!(look.label in LABELS) || (look.label === 'logo' && !hasLogo)) look.label = 'text';
   item = vscode.window.createStatusBarItem('claudeUsage', left ? vscode.StatusBarAlignment.Left : vscode.StatusBarAlignment.Right, left ? -1000 : 1000);
   item.name = 'Claude usage';
   item.command = 'claudeUsage.check';
@@ -112,6 +122,7 @@ exports.activate = (extension) => {
   context.subscriptions.push(
     { dispose: () => (clearInterval(timer), item.dispose()) },
     vscode.commands.registerCommand('claudeUsage.check', () => check(SOON)),
+    vscode.commands.registerCommand('claudeUsage.settings', () => vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension.id}`)),
     vscode.window.onDidChangeWindowState((state) => state.focused && tick()),
     vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('claudeUsage') && place()),
   );
