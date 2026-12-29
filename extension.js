@@ -1,0 +1,118 @@
+// Claude's plan usage at the bottom of the VS Code window: how much is used, and when it starts again.
+const vscode = require('vscode');
+const fs = require('fs');
+const path = require('path');
+const { ask, read, worked, settingsFile } = require('./usage');
+const { short, long, current, use12 } = require('./words');
+
+const OLD = 5 * 60e3; // the numbers are looked up again after this long
+const SOON = 20e3; // the shortest time between two checks by clicking
+const CLAUDE = 'anthropic.claude-code';
+
+let context;
+let item;
+let usage = null;
+let checking = false;
+let changed = 0; // when Claude Code's file last changed
+
+const claude = () => vscode.extensions.getExtension(CLAUDE);
+
+// Claude Code's program: the one inside its VS Code extension, or else the one that's installed.
+function program() {
+  const inside = claude() && path.join(claude().extensionPath, 'resources', 'native-binary', process.platform === 'win32' ? 'claude.exe' : 'claude');
+  return inside && fs.existsSync(inside) ? inside : 'claude';
+}
+const version = () => claude()?.packageJSON.version ?? 'installed';
+
+function draw() {
+  if (!usage) {
+    item.text = checking ? '$(loading~spin) Claude' : 'Claude usage ?';
+    item.tooltip = checking ? 'Looking up your usage…' : "Couldn't look up your usage. Is Claude Code installed and signed in with a Pro or Max plan? Click to try again.";
+    item.backgroundColor = undefined;
+    return;
+  }
+  const now = Date.now();
+  item.text = `${checking ? '$(loading~spin) ' : ''}${short(usage.limits, now)}`;
+  item.tooltip = new vscode.MarkdownString(long(usage, now));
+  const most = Math.max(...usage.limits.filter((limit) => limit.short).map((limit) => current(limit, now).percent));
+  item.backgroundColor = most >= 90 ? new vscode.ThemeColor('statusBarItem.errorBackground') : most >= 75 ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
+}
+
+function reread() {
+  let time = 0;
+  try {
+    time = fs.statSync(settingsFile()).mtimeMs;
+  } catch {
+    return;
+  }
+  if (time === changed) return;
+  const found = read();
+  if (!found) return;
+  changed = time;
+  if (!usage || found.at > usage.at) take(found);
+}
+
+function take(found) {
+  const full = usage?.limits.find((limit) => limit.short && limit.percent >= 100);
+  usage = found;
+  const lifted = full && !found.limits.some((limit) => limit.short && limit.percent >= 100);
+  if (lifted && vscode.window.state.focused) vscode.window.showInformationMessage("Claude's limit has lifted. You can go on.");
+}
+
+// Several windows share the numbers: whoever gets this file asks, and the others read the answer.
+function myTurn(apart) {
+  const file = path.join(context.globalStorageUri.fsPath, 'asked');
+  try {
+    if (Date.now() - fs.statSync(file).mtimeMs < apart) return false;
+  } catch {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+  }
+  fs.writeFileSync(file, '');
+  return true;
+}
+
+async function check(apart = OLD) {
+  if (checking || context.globalState.get('dontAsk') === version() || !myTurn(apart)) return;
+  checking = true;
+  draw();
+  const answer = await ask(program(), path.join(context.globalStorageUri.fsPath, 'empty'));
+  checking = false;
+  if (answer.paid) await context.globalState.update('dontAsk', version());
+  reread();
+  if (answer.usage && (!usage || answer.usage.at - usage.at > OLD)) take(answer.usage);
+  draw();
+}
+
+function tick() {
+  reread();
+  draw();
+  // Only while someone's here or Claude is working, or once a limit starts again.
+  const over = usage?.limits.some((limit) => limit.resets && limit.resets <= Date.now());
+  if (over || ((!usage || Date.now() - usage.at > OLD) && (vscode.window.state.focused || worked(OLD)))) check();
+}
+
+function place() {
+  item?.dispose();
+  const settings = vscode.workspace.getConfiguration('claudeUsage');
+  const left = settings.get('side') === 'left';
+  use12(settings.get('clock') === '12h');
+  item = vscode.window.createStatusBarItem('claudeUsage', left ? vscode.StatusBarAlignment.Left : vscode.StatusBarAlignment.Right, left ? -1000 : 1000);
+  item.name = 'Claude usage';
+  item.command = 'claudeUsage.check';
+  draw();
+  item.show();
+}
+
+exports.activate = (extension) => {
+  context = extension;
+  reread();
+  place();
+  tick();
+  const timer = setInterval(tick, 15e3);
+  context.subscriptions.push(
+    { dispose: () => (clearInterval(timer), item.dispose()) },
+    vscode.commands.registerCommand('claudeUsage.check', () => check(SOON)),
+    vscode.window.onDidChangeWindowState((state) => state.focused && tick()),
+    vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('claudeUsage') && place()),
+  );
+};
