@@ -2,7 +2,7 @@
   "name": "claude-usage-bar",
   "displayName": "Usage Bar for Claude Code",
   "description": "Always see how much of your Claude plan is used and when the limit resets, at the bottom of VS Code.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "nikma",
   "license": "MIT",
   "icon": "icon.png",
@@ -22,7 +22,7 @@
   "contributes": {
     "commands": [
       { "command": "claudeUsage.check", "title": "Check Usage Now", "category": "Claude Usage" },
-      { "command": "claudeUsage.settings", "title": "Change What's Shown", "category": "Claude Usage" }
+      { "command": "claudeUsage.settings", "title": "Settings (Change What's Shown)", "category": "Claude Usage" }
     ],
     "configuration": {
       "title": "Usage Bar for Claude Code",
@@ -33,7 +33,7 @@
           "enumDescriptions": ["The word Claude", "Claude's logo (needs VS Code 1.109, older ones show the word)", "Nothing, only the numbers"],
           "default": "text",
           "order": 1,
-          "description": "What's in front of the numbers."
+          "markdownDescription": "What's in front of the numbers.\n\n[Open the page with switches and a preview](command:claudeUsage.settings)"
         },
         "claudeUsage.models": {
           "type": "string",

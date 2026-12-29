@@ -2,8 +2,10 @@
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
-const { ask, read, worked, settingsFile } = require('./usage');
-const { short, long, shown, LABELS, use12 } = require('./words');
+const { randomUUID } = require('crypto');
+const { ask, read, worked, settingsFile, DAY } = require('./usage');
+const { short, long, shown, LABELS, LINKS, use12 } = require('./words');
+const page = require('./page');
 
 const OLD = 5 * 60e3; // the numbers are looked up again after this long
 const SOON = 20e3; // the shortest time between two checks by clicking
@@ -41,9 +43,49 @@ function draw() {
   item.text = checking ? `$(loading~spin) ${text.replace(LABELS.logo, '')}` : text;
   item.tooltip = new vscode.MarkdownString(long(usage, now));
   item.tooltip.isTrusted = { enabledCommands: ['claudeUsage.settings'] };
-  const { main, extra } = shown(usage.limits, look, now);
+  const level = levelOf(usage.limits, now);
+  item.backgroundColor = level ? new vscode.ThemeColor(`statusBarItem.${level}Background`) : undefined;
+}
+
+function levelOf(limits, now) {
+  const { main, extra } = shown(limits, look, now);
   const most = Math.max(...[...main, ...extra].map((limit) => limit.percent));
-  item.backgroundColor = most >= 90 ? new vscode.ThemeColor('statusBarItem.errorBackground') : most >= 75 ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
+  return most >= 90 ? 'error' : most >= 75 ? 'warning' : '';
+}
+
+// ---------- the settings page ----------
+
+const CHOICES = { label: ['text', 'logo', 'none'], models: ['bar', 'hover'], resets: ['full', 'time', 'off'], side: ['right', 'left'], clock: ['24h', '12h'] };
+let panel = null;
+
+function tell() {
+  if (!panel) return;
+  const now = Date.now();
+  const settings = vscode.workspace.getConfiguration('claudeUsage');
+  const limits = usage?.limits ?? [{ name: 'Week, all models', short: 'week', percent: 23, resets: now + 3 * DAY, length: 7 * DAY }];
+  const model = limits.find((limit) => !limit.short);
+  panel.webview.postMessage({
+    ...Object.fromEntries(Object.keys(CHOICES).map((name) => [name, settings.get(name)])),
+    label: look.label,
+    hasLogo,
+    model: model?.name.replace('Week, ', '') ?? 'Fable',
+    text: short(limits, look, now),
+    level: levelOf(limits, now),
+    note: usage ? (look.models && !model ? "Your own numbers. You haven't used Fable this week, so there's nothing to show for it yet." : 'Your own numbers.') : 'Example numbers: yours aren’t known yet.',
+  });
+}
+
+function openSettings() {
+  if (panel) return panel.reveal();
+  panel = vscode.window.createWebviewPanel('claudeUsage.settings', 'Usage Bar', vscode.window.tabGroups.activeTabGroup.viewColumn, { enableScripts: true, localResourceRoots: [] });
+  panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'icon.png');
+  panel.onDidDispose(() => (panel = null));
+  panel.webview.onDidReceiveMessage(({ set, value }) => {
+    if (set === 'ready') return tell();
+    // Shows at once: place() draws the bar again when a setting changes.
+    if (CHOICES[set]?.includes(value)) vscode.workspace.getConfiguration('claudeUsage').update(set, value, vscode.ConfigurationTarget.Global);
+  });
+  panel.webview.html = page.html(randomUUID(), LINKS);
 }
 
 function reread() {
@@ -94,6 +136,7 @@ async function check(apart = OLD) {
 function tick() {
   reread();
   draw();
+  tell();
   // Only while someone's here or Claude is working, or once a limit starts again.
   const over = usage?.limits.some((limit) => limit.resets && limit.resets <= Date.now());
   if (over || ((!usage || Date.now() - usage.at > OLD) && (vscode.window.state.focused || worked(OLD)))) check();
@@ -106,11 +149,13 @@ function place() {
   use12(settings.get('clock') === '12h');
   look = { label: settings.get('label'), resets: settings.get('resets'), models: settings.get('models') === 'bar' };
   if (!(look.label in LABELS) || (look.label === 'logo' && !hasLogo)) look.label = 'text';
-  item = vscode.window.createStatusBarItem('claudeUsage', left ? vscode.StatusBarAlignment.Left : vscode.StatusBarAlignment.Right, left ? -1000 : 1000);
+  // A name for each side: VS Code keeps an item with the same name where it was.
+  item = vscode.window.createStatusBarItem(left ? 'claudeUsage.left' : 'claudeUsage', left ? vscode.StatusBarAlignment.Left : vscode.StatusBarAlignment.Right, left ? -1000 : 1000);
   item.name = 'Claude usage';
   item.command = 'claudeUsage.check';
   draw();
   item.show();
+  tell();
 }
 
 exports.activate = (extension) => {
@@ -122,7 +167,7 @@ exports.activate = (extension) => {
   context.subscriptions.push(
     { dispose: () => (clearInterval(timer), item.dispose()) },
     vscode.commands.registerCommand('claudeUsage.check', () => check(SOON)),
-    vscode.commands.registerCommand('claudeUsage.settings', () => vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension.id}`)),
+    vscode.commands.registerCommand('claudeUsage.settings', openSettings),
     vscode.window.onDidChangeWindowState((state) => state.focused && tick()),
     vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('claudeUsage') && place()),
   );

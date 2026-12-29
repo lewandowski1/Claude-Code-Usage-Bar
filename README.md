@@ -13,15 +13,13 @@ Shows how much of your Claude plan is used, and when the limit resets, in the ba
 
 ## Make it as small as you like
 
-Point at the bar and click **Change what's shown**, or search the settings for "Claude Usage":
+Point at the bar and click **Change what's shown**. That opens a page with a switch for each thing, and shows how the bar looks as you go:
 
-| Setting | What you can pick |
-| --- | --- |
-| **Label** | The word Claude, Claude's logo, or nothing |
-| **Models** | Fable's weekly limit in the bar, or only when you point at it |
-| **Resets** | `resets Sat 17:00`, only `Sat 17:00`, or nothing |
-| **Side** | On the right or on the left |
-| **Clock** | 17:00 or 5:00pm |
+- **In front of the numbers**: the word Claude, its logo (needs VS Code 1.109 or newer), or nothing
+- **Fable's weekly limit**: in the bar, or only when you point at it
+- **When it resets**, with or without the word "resets"
+- **Side of the bar**: left or right
+- **Clock**: 17:00 or 5:00pm
 
 With everything off, all that's left is `23%`. The rest is there when you point at it.
 
@@ -38,10 +36,11 @@ If a future Claude Code took `/usage` for a question instead of a command, that 
 | `extension.js` | The text in the bar, and when to check again. Several windows share one check. |
 | `usage.js` | Asks Claude Code, and reads its answer. |
 | `words.js` | How the numbers are written. |
+| `page.js` | The settings page. |
 
-To build it: `npx @vscode/vsce package`. To install the result: `code --install-extension claude-usage-bar-1.1.0.vsix`.
+To build it: `npx @vscode/vsce package`. To install the result: `code --install-extension claude-usage-bar-1.2.0.vsix`.
 
-Not affiliated with Anthropic.
+Not affiliated with Anthropic. The logo on the settings page is from [VS Code's icons](https://github.com/microsoft/vscode-codicons) (CC BY 4.0).
 
 ## Links
 

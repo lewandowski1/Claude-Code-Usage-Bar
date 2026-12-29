@@ -48,7 +48,7 @@ function short(limits, look, now = Date.now()) {
 
 const meter = (percent) => '▰'.repeat(Math.round(Math.min(100, percent) / 5)).padEnd(20, '▱');
 
-const LINKS = '[♥ Support the creator](https://nikma.xyz/donate/) · [Visit creator website](https://nikma.xyz)';
+const LINKS = { donate: 'https://nikma.xyz/donate/', website: 'https://nikma.xyz' };
 
 // What shows on hovering, as markdown.
 function long({ at, limits }, now = Date.now()) {
@@ -67,7 +67,7 @@ function long({ at, limits }, now = Date.now()) {
     return lines.join('  \n');
   });
   const age = now - at;
-  return [...parts, `Checked ${age < 90e3 ? 'just now' : `${span(age)} ago`}. Click to check again. [Change what's shown](command:claudeUsage.settings)`, '---', LINKS].join('\n\n');
+  return [...parts, `Checked ${age < 90e3 ? 'just now' : `${span(age)} ago`}. Click to check again. [Change what's shown](command:claudeUsage.settings)`, '---', `[♥ Support the creator](${LINKS.donate}) · [Visit creator website](${LINKS.website})`].join('\n\n');
 }
 
-module.exports = { short, long, shown, LABELS, when, span, current, use12 };
+module.exports = { short, long, shown, LABELS, LINKS, when, span, current, use12 };
