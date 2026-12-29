@@ -1,4 +1,4 @@
-# Usage Bar for Claude Code
+# Slim Usage Bar for Claude Code
 
 Shows how much of your Claude plan is used, and when the limit resets, in the bar at the bottom of VS Code. It's there all the time, in every window, without typing `/usage`.
 
@@ -38,7 +38,9 @@ If a future Claude Code took `/usage` for a question instead of a command, that 
 | `words.js` | How the numbers are written. |
 | `page.js` | The settings page. |
 
-To build it: `npx @vscode/vsce package`. To install the result: `code --install-extension claude-usage-bar-1.2.0.vsix`.
+To build it: `npx @vscode/vsce package`. To install the result: `code --install-extension slim-usage-bar-1.2.1.vsix`.
+
+Until 1.2.0 it was called Usage Bar for Claude Code. If you still have that one, uninstall it first: the two can't run side by side. Your settings stay.
 
 Not affiliated with Anthropic. The logo on the settings page is from [VS Code's icons](https://github.com/microsoft/vscode-codicons) (CC BY 4.0).
 

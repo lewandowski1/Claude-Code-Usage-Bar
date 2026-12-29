@@ -50,7 +50,7 @@ const html = (nonce, links) => `<!doctype html><html lang="en"><head><meta chars
   #usage.error { background: var(--vscode-statusBarItem-errorBackground); color: var(--vscode-statusBarItem-errorForeground); }
   #note { margin: 8px 2px 0; }
 </style></head><body>
-<h1>Usage Bar for Claude Code</h1>
+<h1>Slim Usage Bar for Claude Code</h1>
 <div id="bar" aria-label="How it looks now"><i>main</i><i>0 errors</i><span id="usage" aria-live="polite"></span></div>
 <small id="note"></small>
 <h2>What it shows</h2>

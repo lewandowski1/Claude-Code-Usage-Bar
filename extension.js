@@ -77,7 +77,7 @@ function tell() {
 
 function openSettings() {
   if (panel) return panel.reveal();
-  panel = vscode.window.createWebviewPanel('claudeUsage.settings', 'Usage Bar', vscode.window.tabGroups.activeTabGroup.viewColumn, { enableScripts: true, localResourceRoots: [] });
+  panel = vscode.window.createWebviewPanel('claudeUsage.settings', 'Slim Usage Bar', vscode.window.tabGroups.activeTabGroup.viewColumn, { enableScripts: true, localResourceRoots: [] });
   panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'icon.png');
   panel.onDidDispose(() => (panel = null));
   panel.webview.onDidReceiveMessage(({ set, value }) => {

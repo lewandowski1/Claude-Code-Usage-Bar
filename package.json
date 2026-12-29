@@ -1,8 +1,8 @@
 {
-  "name": "claude-usage-bar",
-  "displayName": "Usage Bar for Claude Code",
+  "name": "slim-usage-bar",
+  "displayName": "Slim Usage Bar for Claude Code",
   "description": "Always see how much of your Claude plan is used and when the limit resets, at the bottom of VS Code.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "publisher": "nikma",
   "license": "MIT",
   "icon": "icon.png",
@@ -25,7 +25,7 @@
       { "command": "claudeUsage.settings", "title": "Settings (Change What's Shown)", "category": "Claude Usage" }
     ],
     "configuration": {
-      "title": "Usage Bar for Claude Code",
+      "title": "Slim Usage Bar for Claude Code",
       "properties": {
         "claudeUsage.label": {
           "type": "string",
