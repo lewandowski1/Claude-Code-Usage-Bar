@@ -2,7 +2,7 @@
   "name": "slim-usage-bar",
   "displayName": "Slim Usage Bar for Claude Code",
   "description": "Always see how much of your Claude plan is used and when the limit resets, at the bottom of VS Code.",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "publisher": "nikma",
   "license": "MIT",
   "icon": "icon.png",

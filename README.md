@@ -38,7 +38,7 @@ If a future Claude Code took `/usage` for a question instead of a command, that 
 | `words.js` | How the numbers are written. |
 | `page.js` | The settings page. |
 
-To build it: `npx @vscode/vsce package`. To install the result: `code --install-extension slim-usage-bar-1.2.1.vsix`.
+To build it: `npx @vscode/vsce package`. To install the result: `code --install-extension slim-usage-bar-1.2.2.vsix`.
 
 Until 1.2.0 it was called Usage Bar for Claude Code. If you still have that one, uninstall it first: the two can't run side by side. Your settings stay.
 

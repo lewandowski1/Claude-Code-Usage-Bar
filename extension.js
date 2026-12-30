@@ -11,6 +11,10 @@ const OLD = 5 * 60e3; // the numbers are looked up again after this long
 const SOON = 20e3; // the shortest time between two checks by clicking
 const CLAUDE = 'anthropic.claude-code';
 
+// What each setting can be, the usual one first. A window that doesn't know a setting (see notSaved) gets the usual one.
+const CHOICES = { label: ['text', 'logo', 'none'], models: ['bar', 'hover'], resets: ['full', 'time', 'off'], side: ['right', 'left'], clock: ['24h', '12h'] };
+const setting = (name) => vscode.workspace.getConfiguration('claudeUsage').get(name) ?? CHOICES[name][0];
+
 let context;
 let item;
 let look; // what the settings say the bar shows
@@ -55,17 +59,15 @@ function levelOf(limits, now) {
 
 // ---------- the settings page ----------
 
-const CHOICES = { label: ['text', 'logo', 'none'], models: ['bar', 'hover'], resets: ['full', 'time', 'off'], side: ['right', 'left'], clock: ['24h', '12h'] };
 let panel = null;
 
 function tell() {
   if (!panel) return;
   const now = Date.now();
-  const settings = vscode.workspace.getConfiguration('claudeUsage');
   const limits = usage?.limits ?? [{ name: 'Week, all models', short: 'week', percent: 23, resets: now + 3 * DAY, length: 7 * DAY }];
   const model = limits.find((limit) => !limit.short);
   panel.webview.postMessage({
-    ...Object.fromEntries(Object.keys(CHOICES).map((name) => [name, settings.get(name)])),
+    ...Object.fromEntries(Object.keys(CHOICES).map((name) => [name, setting(name)])),
     label: look.label,
     hasLogo,
     model: model?.name.replace('Week, ', '') ?? 'Fable',
@@ -83,9 +85,18 @@ function openSettings() {
   panel.webview.onDidReceiveMessage(({ set, value }) => {
     if (set === 'ready') return tell();
     // Shows at once: place() draws the bar again when a setting changes.
-    if (CHOICES[set]?.includes(value)) vscode.workspace.getConfiguration('claudeUsage').update(set, value, vscode.ConfigurationTarget.Global);
+    if (CHOICES[set]?.includes(value)) vscode.workspace.getConfiguration('claudeUsage').update(set, value, vscode.ConfigurationTarget.Global).then(undefined, notSaved);
   });
   panel.webview.html = page.html(randomUUID(), LINKS);
+}
+
+// The page goes back to what's saved, and says why. A window that was open while another version of this
+// extension was swapped for this one doesn't know the settings until it's loaded again.
+async function notSaved(error) {
+  tell();
+  const reload = /not a registered configuration/.test(error?.message) && 'Reload Window';
+  const answer = await vscode.window.showWarningMessage(reload ? "This window can't save that until it's reloaded." : `Couldn't save that. ${error?.message ?? error}`, ...(reload ? [reload] : []));
+  if (reload && answer === reload) vscode.commands.executeCommand('workbench.action.reloadWindow');
 }
 
 function reread() {
@@ -144,10 +155,9 @@ function tick() {
 
 function place() {
   item?.dispose();
-  const settings = vscode.workspace.getConfiguration('claudeUsage');
-  const left = settings.get('side') === 'left';
-  use12(settings.get('clock') === '12h');
-  look = { label: settings.get('label'), resets: settings.get('resets'), models: settings.get('models') === 'bar' };
+  const left = setting('side') === 'left';
+  use12(setting('clock') === '12h');
+  look = { label: setting('label'), resets: setting('resets'), models: setting('models') === 'bar' };
   if (!(look.label in LABELS) || (look.label === 'logo' && !hasLogo)) look.label = 'text';
   // A name for each side: VS Code keeps an item with the same name where it was.
   item = vscode.window.createStatusBarItem(left ? 'claudeUsage.left' : 'claudeUsage', left ? vscode.StatusBarAlignment.Left : vscode.StatusBarAlignment.Right, left ? -1000 : 1000);
